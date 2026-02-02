@@ -1,0 +1,194 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <title>Echoes of Home</title>
+  <style>
+    body {
+      margin: 0;
+      background: #1c1a16;
+      color: #f5f2ea;
+      font-family: Georgia, serif;
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      height: 100vh;
+    }
+    canvas {
+      background: linear-gradient(#5b6d5b, #2f3a2f);
+      border-radius: 14px;
+      box-shadow: 0 0 30px rgba(0,0,0,0.5);
+    }
+    #ui {
+      position: absolute;
+      top: 12px;
+      width: 100%;
+      text-align: center;
+      pointer-events: none;
+    }
+    #ui h2 { margin: 4px 0; font-weight: normal; }
+    #ui p { margin: 0; font-size: 14px; opacity: 0.9; }
+  </style>
+</head>
+<body>
+  <div id="ui">
+    <h2>Echoes of Home</h2>
+    <p>Move ◀ ▶ / A D • Collect memories • Avoid watchlights</p>
+  </div>
+
+  <canvas id="game" width="520" height="720"></canvas>
+
+  <script>
+    const canvas = document.getElementById('game');
+    const ctx = canvas.getContext('2d');
+
+    const player = {
+      x: canvas.width / 2 - 20,
+      y: canvas.height - 70,
+      w: 40,
+      h: 40,
+      speed: 5
+    };
+
+    let keys = {};
+    let frame = 0;
+    let memories = [];
+    let lights = [];
+    let score = 0;
+    let collected = 0;
+    let gameOver = false;
+
+    const memoryTexts = [
+      "Families were forced to leave their homes with only what they could carry.",
+      "Over 120,000 Japanese Americans were incarcerated, most of them U.S. citizens.",
+      "Barracks were cramped, cold in winter, and unbearably hot in summer.",
+      "Despite injustice, communities created schools, art, and newspapers.",
+      "Loyalty was questioned, even as many volunteered to serve in the U.S. Army."
+    ];
+
+    document.addEventListener('keydown', e => keys[e.key] = true);
+    document.addEventListener('keyup', e => keys[e.key] = false);
+
+    function spawnMemory() {
+      memories.push({
+        x: Math.random() * (canvas.width - 24),
+        y: -30,
+        size: 24,
+        text: memoryTexts[Math.floor(Math.random() * memoryTexts.length)]
+      });
+    }
+
+    function spawnLight() {
+      lights.push({
+        x: Math.random() * (canvas.width - 80),
+        y: -100,
+        w: 80,
+        h: 160,
+        speed: Math.random() * 1.5 + 2
+      });
+    }
+
+    function update() {
+      if (gameOver) return;
+      frame++;
+
+      if (keys['ArrowLeft'] || keys['a']) player.x -= player.speed;
+      if (keys['ArrowRight'] || keys['d']) player.x += player.speed;
+
+      player.x = Math.max(0, Math.min(canvas.width - player.w, player.x));
+
+      if (frame % 90 === 0) spawnMemory();
+      if (frame % 120 === 0) spawnLight();
+
+      memories.forEach(m => m.y += 2);
+      lights.forEach(l => l.y += l.speed);
+
+      memories = memories.filter(m => m.y < canvas.height + m.size);
+      lights = lights.filter(l => l.y < canvas.height + l.h);
+
+      memories.forEach((m, i) => {
+        if (
+          player.x < m.x + m.size &&
+          player.x + player.w > m.x &&
+          player.y < m.y + m.size &&
+          player.y + player.h > m.y
+        ) {
+          score += 100;
+          collected++;
+          showFact(m.text);
+          memories.splice(i, 1);
+        }
+      });
+
+      lights.forEach(l => {
+        if (
+          player.x < l.x + l.w &&
+          player.x + player.w > l.x &&
+          player.y < l.y + l.h &&
+          player.y + player.h > l.y
+        ) {
+          gameOver = true;
+        }
+      });
+    }
+
+    function draw() {
+      ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+      // ground
+      ctx.fillStyle = '#3b2f2f';
+      ctx.fillRect(0, canvas.height - 20, canvas.width, 20);
+
+      // player
+      ctx.fillStyle = '#e6c79c';
+      ctx.fillRect(player.x, player.y, player.w, player.h);
+
+      // memories
+      ctx.fillStyle = '#f5f2ea';
+      memories.forEach(m => ctx.fillRect(m.x, m.y, m.size, m.size));
+
+      // watchlights
+      ctx.fillStyle = 'rgba(255,255,180,0.35)';
+      lights.forEach(l => ctx.fillRect(l.x, l.y, l.w, l.h));
+
+      ctx.fillStyle = '#fff';
+      ctx.font = '18px Georgia';
+      ctx.fillText('Knowledge Collected: ' + collected, 20, 30);
+
+      if (gameOver) {
+        ctx.fillStyle = 'rgba(0,0,0,0.6)';
+        ctx.fillRect(0, 0, canvas.width, canvas.height);
+        ctx.fillStyle = '#fff';
+        ctx.font = '32px Georgia';
+        ctx.fillText('Caught by the Watch', 120, 330);
+        ctx.font = '16px Georgia';
+        ctx.fillText('These camps were guarded and freedom was restricted.', 95, 365);
+        ctx.fillText('Refresh to reflect and try again.', 160, 395);
+      }
+    }
+
+    function showFact(text) {
+      const overlay = document.createElement('div');
+      overlay.style.position = 'absolute';
+      overlay.style.bottom = '20px';
+      overlay.style.background = 'rgba(0,0,0,0.7)';
+      overlay.style.color = '#f5f2ea';
+      overlay.style.padding = '12px 18px';
+      overlay.style.borderRadius = '8px';
+      overlay.style.maxWidth = '420px';
+      overlay.style.fontSize = '14px';
+      overlay.innerText = text;
+      document.body.appendChild(overlay);
+      setTimeout(() => overlay.remove(), 3500);
+    }
+
+    function loop() {
+      update();
+      draw();
+      requestAnimationFrame(loop);
+    }
+
+    loop();
+  </script>
+</body>
+</html>
